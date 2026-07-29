@@ -1,0 +1,26 @@
+{
+  "graph": {
+    "nodes": [
+      {"id": 1, "lat": 55.751, "lon": 37.617, "tags": {}},
+      {"id": 2, "lat": 55.752, "lon": 37.620, "tags": {}},
+      {"id": 3, "lat": 55.754, "lon": 37.622, "tags": {}},
+      {"id": 4, "lat": 55.753, "lon": 37.618, "tags": {}}
+    ],
+    "edges": [
+      {"from": 1, "to": 2, "distance": 150.0, "poi_counts": {"tourism": 1, "green": 0, "food": 0, "culture": 0}},
+      {"from": 2, "to": 3, "distance": 200.0, "poi_counts": {"tourism": 0, "green": 1, "food": 0, "culture": 0}},
+      {"from": 1, "to": 4, "distance": 120.0, "poi_counts": {"tourism": 3, "green": 2, "food": 4, "culture": 2}},
+      {"from": 4, "to": 3, "distance": 130.0, "poi_counts": {"tourism": 2, "green": 1, "food": 3, "culture": 3}},
+      {"from": 2, "to": 4, "distance": 100.0, "poi_counts": {"tourism": 1, "green": 1, "food": 1, "culture": 1}}
+    ]
+  },
+  "comparison_matrix": [
+    [1.0, 3.0, 5.0, 2.0, 7.0],
+    [0.333, 1.0, 3.0, 0.5, 5.0],
+    [0.2, 0.333, 1.0, 0.333, 3.0],
+    [0.5, 2.0, 3.0, 1.0, 6.0],
+    [0.143, 0.2, 0.333, 0.167, 1.0]
+  ],
+  "start_node": 1,
+  "end_node": 3
+}

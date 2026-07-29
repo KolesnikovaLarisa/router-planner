@@ -1,0 +1,3 @@
+"C:\Program Files\CMake\bin\cmake.exe" -E rm -f CMakeFiles\route_engine.dir/objects.a
+C:\msys64\mingw64\bin\ar.exe qc CMakeFiles\route_engine.dir/objects.a @CMakeFiles\route_engine.dir\objects1.rsp
+C:\msys64\mingw64\bin\c++.exe  -std=c++17 -O3 -DNDEBUG -Wl,--whole-archive CMakeFiles\route_engine.dir/objects.a -Wl,--no-whole-archive -o route_engine.exe -Wl,--out-implib,libroute_engine.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles\route_engine.dir\linkLibs.rsp
