@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Route Planner — Санкт-Петербург</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --bg-panel:     #faf9f7;
+  --bg-card:      #ffffff;
+  --border:       #ede8e1;
+  --border-card:  #e8e2db;
+  --accent:       #e86c3a;
+  --accent-hover: #d45a29;
+  --text-primary: #1a1714;
+  --text-secondary:#6b6560;
+  --text-muted:   #b0a9a2;
+  --blue-route:   #2f80ed;
+  --green-route:  #27ae60;
+  --success:      #22c55e;
+  --danger:       #ef4444;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Manrope',sans-serif;overflow:hidden}
+
+/* ── Sidebar ─────────────────────────────── */
+#sidebar {
+  position:fixed; left:0; top:0; width:380px; height:100vh;
+  display:flex; flex-direction:column; z-index:1000; overflow:hidden;
+  background:var(--bg-panel);
+}
+.sidebar-header {
+  background:#fff; padding:24px 24px 20px;
+  border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.logo { font-size:20px; font-weight:900; letter-spacing:-0.04em; color:var(--text-primary); line-height:1; }
+.logo-dot { color:var(--accent); }
+.logo-sub { font-size:11px; font-weight:400; color:var(--text-muted); margin-top:4px; }
+.sidebar-body {
+  background:var(--bg-panel); padding:20px;
+  display:flex; flex-direction:column; gap:20px;
+  overflow-y:auto; flex:1;
+}
+.sidebar-body::-webkit-scrollbar{width:4px}
+.sidebar-body::-webkit-scrollbar-track{background:transparent}
+.sidebar-body::-webkit-scrollbar-thumb{background:var(--border-card);border-radius:2px}
+
+/* ── Section label ───────────────────────── */
+.sec-label {
+  font-size:10px; font-weight:800; letter-spacing:.10em;
+  text-transform:uppercase; color:var(--text-muted); margin-bottom:10px;
+}
+
+/* ── Divider ─────────────────────────────── */
+.divider{height:1px;background:var(--border)}
+
+/* Vertical layout for route tab sections — gives consistent 20px gap between every section */
+#tabRoute{display:flex;flex-direction:column;gap:20px}
+#shortestSec .divider{margin-bottom:12px}
+
+/* ── Point cards ─────────────────────────── */
+.point-card {
+  background:var(--bg-card); border:1px solid var(--border-card); border-radius:12px;
+  padding:11px 14px; cursor:pointer; display:flex; align-items:center; gap:12px;
+  transition:border-color .15s,box-shadow .15s;
+}
+.point-card:hover,.point-card.active{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,108,58,.10)}
+.pt-icon {
+  width:22px;height:22px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0;
+}
+.pt-icon.s{background:var(--success)} .pt-icon.e{background:var(--danger)}
+.pt-info{flex:1;min-width:0}
+.pt-label{font-size:12px;font-weight:700;color:var(--text-primary);line-height:1.2}
+.pt-val{font-size:12px;font-weight:400;color:var(--text-muted);font-style:italic;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt-val.filled{color:var(--text-secondary);font-style:normal;font-weight:500}
+
+/* ── Result cards ────────────────────────── */
+.result-card {
+  background:var(--bg-card);border:1px solid var(--border-card);border-radius:12px;
+  padding:14px 16px 14px 28px;position:relative;overflow:hidden;
+}
+.res-stripe{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:12px 0 0 12px}
+.res-name{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px}
+.rank-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;
+  padding:2px 8px;border-radius:20px;margin-bottom:5px}
+.rank-badge.rank-1{background:#fef3c7;color:#92400e}
+.rank-badge.rank-2{background:#f3f4f6;color:#374151}
+.rank-badge.rank-3{background:#f3f4f6;color:#374151}
+.res-dist{font-size:22px;font-weight:900;letter-spacing:-.04em;color:var(--text-primary);line-height:1.1}
+.res-time{font-size:12px;font-weight:600;color:var(--text-secondary);margin-top:2px}
+.res-badge{display:inline-block;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;
+  background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;margin-top:4px}
+.res-div{height:1px;background:var(--border);margin:12px 0}
+.res-weights{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.wt-item{font-size:11px;font-weight:500;color:var(--text-secondary)}
+.wt-item strong{color:var(--text-primary)}
+.res-cr{font-size:11px;font-weight:500;color:var(--text-secondary);margin-bottom:8px}
+.res-cr.bad{color:var(--danger)}
+.poi-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.poi-tag{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;border:1px solid}
+.poi-tag.tourism{border-color:#fde68a;color:#92400e;background:#fffbeb}
+.poi-tag.green  {border-color:#bbf7d0;color:#065f46;background:#f0fdf4}
+.poi-tag.food   {border-color:#fecdd3;color:#9f1239;background:#fff1f2}
+.poi-tag.culture{border-color:#ddd6fe;color:#4c1d95;background:#f5f3ff}
+
+/* ── Sliders ─────────────────────────────── */
+.slider-row{display:flex;flex-direction:column;gap:6px}
+.sl-header{display:flex;justify-content:space-between;align-items:center}
+.sl-name{font-size:12px;font-weight:600;color:var(--text-secondary)}
+.sl-val{font-size:13px;font-weight:800;color:var(--accent)}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:3px;border-radius:2px;
+  outline:none;cursor:pointer;
+  background:linear-gradient(to right,
+    rgba(232,108,58,.65) 0%,rgba(232,108,58,.65) var(--fill,50%),
+    var(--border) var(--fill,50%),var(--border) 100%);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#fff;border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:pointer;
+}
+input[type=range]::-moz-range-thumb{
+  width:15px;height:15px;border-radius:50%;
+  background:#fff;border:2px solid var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:pointer;border:none;
+}
+.sl-hint{font-size:11px;color:var(--text-muted);font-style:italic;text-align:center;margin-top:4px}
+
+/* ── Advanced ────────────────────────────── */
+.adv-toggle{
+  display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 0;
+  font-size:12px;font-weight:600;color:var(--text-secondary);
+  user-select:none;border:none;background:none;width:100%;text-align:left;
+}
+.adv-arrow{transition:transform .2s;display:inline-block}
+.adv-arrow.open{transform:rotate(180deg)}
+.adv-body{max-height:0;overflow:hidden;transition:max-height .25s ease}
+.adv-body.open{max-height:300px}
+.adv-inner{display:flex;flex-direction:column;gap:12px;padding-top:4px}
+.inp-group{display:flex;flex-direction:column;gap:4px}
+.inp-lbl{font-size:11px;font-weight:600;color:var(--text-secondary)}
+.num-inp{
+  background:var(--bg-card);border:1px solid var(--border-card);border-radius:10px;
+  padding:9px 12px;font-family:'Manrope',sans-serif;font-size:12px;font-weight:500;
+  width:100%;color:var(--text-primary);transition:border-color .15s,box-shadow .15s;outline:none;
+}
+.num-inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,108,58,.10)}
+.num-inp.inv{border-color:var(--danger)}
+.inp-err{font-size:11px;color:var(--danger);margin-top:2px;display:none}
+.inp-err.on{display:block}
+
+/* ── Buttons ─────────────────────────────── */
+.btn-dark{
+  background:var(--text-primary);color:#fff;border:none;border-radius:12px;padding:13px 20px;
+  font-family:'Manrope',sans-serif;font-size:12px;font-weight:800;letter-spacing:.07em;
+  text-transform:uppercase;cursor:pointer;width:100%;transition:background .15s,transform .1s;
+}
+.btn-dark:hover:not(:disabled){background:#2d2926}
+.btn-dark:active:not(:disabled){transform:scale(.985)}
+.btn-dark:disabled{opacity:.4;cursor:not-allowed}
+.btn-green{
+  background:var(--green-route);color:#fff;border:none;border-radius:12px;padding:13px 20px;
+  font-family:'Manrope',sans-serif;font-size:12px;font-weight:800;letter-spacing:.07em;
+  text-transform:uppercase;cursor:pointer;width:100%;transition:background .15s,transform .1s,opacity .15s;
+}
+.btn-green:hover:not(:disabled){background:#219a54}
+.btn-green:active:not(:disabled){transform:scale(.985)}
+.btn-green:disabled{opacity:.4;cursor:not-allowed}
+.btn-clear{
+  background:transparent;border:1px solid var(--border-card);border-radius:12px;
+  padding:10px 16px;font-family:'Manrope',sans-serif;font-size:12px;font-weight:600;
+  color:var(--text-secondary);cursor:pointer;width:100%;transition:border-color .15s,color .15s;
+}
+.btn-clear:hover{border-color:var(--accent);color:var(--accent)}
+.btns{display:flex;flex-direction:column;gap:8px}
+
+/* ── Error block ─────────────────────────── */
+.err-block{
+  background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;
+  padding:12px 14px;font-size:12px;color:#9f1239;display:none;
+}
+.err-block.on{display:block}
+
+/* ── Map ─────────────────────────────────── */
+#map{position:fixed;left:380px;right:0;top:0;bottom:0;z-index:0}
+
+/* ── POI panel ───────────────────────────── */
+.poi-panel{
+  position:fixed;top:16px;right:16px;z-index:500;background:#fff;
+  border-radius:14px;border:1px solid var(--border);box-shadow:0 4px 20px rgba(0,0,0,.10);
+  padding:16px 18px;min-width:220px;opacity:0;pointer-events:none;transition:opacity .2s;
+}
+.poi-panel.on{opacity:1;pointer-events:auto}
+.poi-ptitle{font-size:10px;font-weight:800;letter-spacing:.10em;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px}
+.poi-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)}
+.poi-row:last-child{border-bottom:none}
+.poi-swatch{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1.5px solid rgba(0,0,0,.10)}
+.poi-lbl{font-size:13px;font-weight:500;color:var(--text-primary);flex:1;cursor:pointer}
+/* route visibility toggle */
+.rt-toggle{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+.rt-toggle input{opacity:0;width:0;height:0;position:absolute}
+.rt-knob{
+  position:absolute;cursor:pointer;inset:0;
+  background:var(--border-card);border-radius:10px;transition:.18s;
+}
+.rt-knob::before{
+  content:'';position:absolute;width:14px;height:14px;left:3px;bottom:3px;
+  background:#fff;border-radius:50%;transition:.18s;box-shadow:0 1px 3px rgba(0,0,0,.2);
+}
+.rt-toggle input:checked + .rt-knob{background:var(--accent)}
+.rt-toggle input:checked + .rt-knob::before{transform:translateX(16px)}
+.poi-cb{
+  -webkit-appearance:none;appearance:none;width:16px;height:16px;
+  border:1.5px solid var(--border-card);border-radius:4px;cursor:pointer;
+  position:relative;flex-shrink:0;transition:background .1s,border-color .1s;
+}
+.poi-cb:checked{background:var(--accent);border-color:var(--accent)}
+.poi-cb:checked::after{
+  content:'';position:absolute;left:4px;top:1px;width:5px;height:9px;
+  border:2px solid #fff;border-top:none;border-left:none;transform:rotate(45deg);
+}
+
+/* ── Leaflet legend ──────────────────────── */
+.map-legend{
+  background:#fff;border-radius:10px;border:1px solid var(--border);
+  box-shadow:0 2px 12px rgba(0,0,0,.10);padding:10px 14px;font-family:'Manrope',sans-serif;
+}
+.leg-row{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:var(--text-primary);padding:2px 0}
+.leg-line{display:inline-block;width:18px;height:3px;border-radius:2px}
+
+/* ── Utilities ───────────────────────────── */
+.hidden{display:none!important}
+
+/* ── Mobile drawer ───────────────────────── */
+.drawer-handle{display:none}
+@media(max-width:767px){
+  #sidebar{
+    position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;height:auto;
+    max-height:70vh;border-radius:20px 20px 0 0;
+    box-shadow:0 -4px 24px rgba(0,0,0,.12);overflow:hidden;
+  }
+  .sidebar-header{border-radius:20px 20px 0 0}
+  .drawer-handle{
+    display:block;width:40px;height:4px;background:var(--border-card);
+    border-radius:2px;margin:12px auto 0;cursor:grab;flex-shrink:0;
+  }
+  #map{left:0;bottom:100px}
+  .poi-panel{top:12px;right:12px}
+  .mob-tabs{display:flex;gap:8px;padding:12px 20px;background:var(--bg-panel);border-bottom:1px solid var(--border);flex-shrink:0}
+  .tab-btn{
+    flex:1;padding:8px;border-radius:8px;border:1px solid var(--border-card);
+    background:var(--bg-card);font-family:'Manrope',sans-serif;font-size:12px;font-weight:600;
+    color:var(--text-secondary);cursor:pointer;transition:all .15s;
+  }
+  .tab-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+}
+@media(min-width:768px){
+  .mob-tabs{display:none}
+  #tabFilters{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="drawer-handle" id="drawerHandle"></div>
+
+  <div class="sidebar-header">
+    <div class="logo">Route<span class="logo-dot">.</span>Planner</div>
+    <div class="logo-sub">Построение маршрутов с учётом предпочтений</div>
+  </div>
+
+  <div class="mob-tabs" id="mobTabs">
+    <button class="tab-btn active" onclick="switchTab('route')">Маршрут</button>
+    <button class="tab-btn" onclick="switchTab('filters')">Фильтры</button>
+  </div>
+
+  <div class="sidebar-body">
+
+    <!-- ROUTE TAB -->
+    <div id="tabRoute">
+
+      <!-- Points -->
+      <div>
+        <div class="sec-label">Маршрут</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="point-card" id="cardStart" onclick="handlePointClick('start')">
+            <div class="pt-icon s">A</div>
+            <div class="pt-info">
+              <div class="pt-label">Начало маршрута</div>
+              <div class="pt-val" id="startVal">Нажмите на карту</div>
+            </div>
+          </div>
+          <div class="point-card" id="cardEnd" onclick="handlePointClick('end')">
+            <div class="pt-icon e">B</div>
+            <div class="pt-info">
+              <div class="pt-label">Конец маршрута</div>
+              <div class="pt-val" id="endVal">Нажмите на карту</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shortest result -->
+      <div id="shortestSec" class="hidden">
+        <div class="divider"></div>
+        <div class="result-card">
+          <div class="res-stripe" style="background:var(--blue-route)"></div>
+          <div class="res-name">Кратчайший маршрут</div>
+          <div class="res-dist" id="sDist">—</div>
+          <div class="res-time" id="sTime">—</div>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div>
+        <div class="divider" style="margin-bottom:14px"></div>
+        <div class="sec-label">Приоритеты критериев</div>
+        <div id="sliders" style="display:flex;flex-direction:column;gap:14px"></div>
+        <p class="sl-hint">Чем выше значение, тем важнее для вас этот критерий</p>
+      </div>
+
+      <!-- Advanced -->
+      <div>
+        <button class="adv-toggle" onclick="toggleAdv()">
+          <span>Дополнительно</span>
+          <span class="adv-arrow" id="advArrow">▼</span>
+        </button>
+        <div class="adv-body" id="advBody">
+          <div class="adv-inner">
+            <div class="inp-group">
+              <label class="inp-lbl" for="inpDist">Макс. расстояние, км</label>
+              <input class="num-inp" type="number" id="inpDist" step="0.1" min="0" placeholder="Без ограничений" oninput="validateLimits()">
+              <div class="inp-err" id="errDist"></div>
+            </div>
+            <div class="inp-group">
+              <label class="inp-lbl" for="inpTime">Макс. время, мин</label>
+              <input class="num-inp" type="number" id="inpTime" step="1" min="0" placeholder="Без ограничений" oninput="validateLimits()">
+              <div class="inp-err" id="errTime"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btns">
+        <button class="btn-green" id="btnInt" disabled onclick="buildInteresting()">
+          Построить интересный маршрут
+        </button>
+        <button class="btn-clear" onclick="resetAll()">Очистить маршрут</button>
+      </div>
+
+      <!-- Interesting results (up to 3 variants) -->
+      <div id="intSec" class="hidden">
+        <div class="divider" style="margin-bottom:12px"></div>
+        <div class="sec-label">Интересные маршруты</div>
+        <div id="intRoutesList" style="display:flex;flex-direction:column;gap:10px"></div>
+        <div id="iCR" class="res-cr" style="margin-top:8px"></div>
+        <button class="btn-clear" onclick="resetAll()" style="margin-top:8px">Очистить маршрут</button>
+      </div>
+
+      <!-- Error -->
+      <div class="err-block" id="errBlock"></div>
+
+    </div><!-- #tabRoute -->
+
+    <!-- FILTERS TAB (mobile only) -->
+    <div id="tabFilters" class="hidden">
+      <div class="sec-label">Показать вдоль маршрута</div>
+      <div id="poiChecksMob"></div>
+    </div>
+
+  </div><!-- .sidebar-body -->
+</aside>
+
+<div id="map"></div>
+
+<!-- POI panel (desktop) -->
+<div class="poi-panel" id="poiPanel">
+  <div class="poi-ptitle">Показать вдоль маршрута</div>
+  <div id="poiChecks"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const API = 'http://localhost:8080';
+const WALK = 83.33; // m/min
+
+// Vologda city center (used for map init and preload indicator)
+const CITY_CENTER = [59.2239, 39.8845];
+
+const CRITERIA = [
+  { label:'Историческая среда', emoji:'🏛' },
+  { label:'Вода и набережные',  emoji:'🌊' },
+  { label:'Зелёные зоны',       emoji:'🌿' },
+  { label:'Оживлённые улицы',   emoji:'🏙' },
+];
+
+const INT_COLORS = ['e63946', '2a9d8f', 'f4a261'];
+const INT_LABELS = ['Компактный', 'Стандартный', 'Расширенный'];
+
+const POI_DEFS = [
+  { key:'cafe',        label:'Кафе и кофейни',  cat:'food',      color:'#f59e0b', types:['cafe','fast_food','bar','pub','ice_cream'] },
+  { key:'restaurant',  label:'Рестораны',        cat:'food',      color:'#f97316', types:['restaurant'] },
+  { key:'souvenir',    label:'Сувениры',         cat:'souvenirs', color:'#8b5cf6', types:null },
+  { key:'supermarket', label:'Продукты',         cat:'groceries', color:'#0d9488', types:null },
+  { key:'pharmacy',    label:'Аптеки',           cat:'pharmacy',  color:'#3b82f6', types:null },
+  { key:'toilets',     label:'Туалеты',          cat:'toilets',   color:'#6b7280', types:null },
+];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+const S = {
+  mode: 'start',             // 'start'|'end'|null
+  start: null,               // {lat,lon}
+  end:   null,
+  startMarker: null,
+  endMarker:   null,
+  shortestRoute:    null,    // {feature,layer,distance,timeMin}
+  interestingRoutes: [],     // [{feature,layer,props,visible,color}, ...]
+  poiLayers: {},
+};
+
+// ── Map ───────────────────────────────────────────────────────────────────────
+const map = L.map('map').setView([59.2239, 39.8845], 14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'© <a href="https://openstreetmap.org">OpenStreetMap</a>', maxZoom:19
+}).addTo(map);
+
+// Legend (rebuilt dynamically to reflect current routes)
+let legendCtrl = null;
+function showLegend(){
+  if(legendCtrl){ legendCtrl.remove(); legendCtrl = null; }
+  legendCtrl = L.control({position:'bottomright'});
+  legendCtrl.onAdd = () => {
+    const d = L.DomUtil.create('div','map-legend');
+    let html = '';
+    if(S.shortestRoute){
+      html += `<div class="leg-row">
+        <span class="leg-line" style="background:repeating-linear-gradient(90deg,#2f80ed 0,#2f80ed 6px,transparent 6px,transparent 10px)"></span>
+        Кратчайший
+      </div>`;
+    }
+    S.interestingRoutes.forEach((r,i)=>{
+      const rk = r.props?.rank ?? (i+1);
+      const rkTxt = rk === 1 ? `★ Место 1` : `Место ${rk}`;
+      html += `<div class="leg-row" style="margin-top:6px">
+        <span class="leg-line" style="background:${r.color};height:4px"></span>
+        <span><b>${rkTxt}</b> · ${INT_LABELS[i]}</span>
+      </div>`;
+    });
+    d.innerHTML = html;
+    return d;
+  };
+  legendCtrl.addTo(map);
+}
+function hideLegend(){ if(legendCtrl){ legendCtrl.remove(); legendCtrl = null; } }
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+const fmtDist = m => m >= 1000 ? (m/1000).toFixed(1)+' км' : Math.round(m)+' м';
+const fmtTime = m => '~'+Math.round(m/WALK)+' мин';
+const fmtCoord = (lat,lon) => lat.toFixed(4)+', '+lon.toFixed(4);
+const flip = coords => coords.map(([a,b])=>[b,a]);
+
+function buildMatrix(vals) {
+  return vals.map((a,i) => vals.map((b,j) => Math.round(a/b*1000)/1000));
+}
+
+// ── Slider init ───────────────────────────────────────────────────────────────
+function initSliders(){
+  document.getElementById('sliders').innerHTML = CRITERIA.map((c,i)=>`
+    <div class="slider-row">
+      <div class="sl-header">
+        <span class="sl-name">${c.emoji} ${c.label}</span>
+        <span class="sl-val" id="sv${i}">5</span>
+      </div>
+      <input type="range" id="sl${i}" min="1" max="9" step="1" value="5"
+        style="--fill:50%" oninput="slInput(${i},this)">
+    </div>`).join('');
+}
+function slInput(i,el){
+  document.getElementById('sv'+i).textContent = el.value;
+  el.style.setProperty('--fill', ((el.value-1)/8*100).toFixed(1)+'%');
+}
+function getSliders(){ return CRITERIA.map((_,i)=>+document.getElementById('sl'+i).value); }
+
+// ── POI checkboxes ────────────────────────────────────────────────────────────
+function poiRowHTML(t, suffix=''){
+  return `<div class="poi-row">
+    <div class="poi-swatch" style="background:${t.color}"></div>
+    <label class="poi-lbl" for="pcb${t.key}${suffix}">${t.label}</label>
+    <input type="checkbox" class="poi-cb" id="pcb${t.key}${suffix}"
+      data-key="${t.key}" onchange="onPOI(this)">
+  </div>`;
+}
+function initPOI(){
+  document.getElementById('poiChecks').innerHTML    = POI_DEFS.map(t=>poiRowHTML(t)).join('');
+  document.getElementById('poiChecksMob').innerHTML = POI_DEFS.map(t=>poiRowHTML(t,'m')).join('');
+}
+
+// Sync twin checkboxes
+function syncCB(key, checked){
+  document.querySelectorAll(`[data-key="${key}"]`).forEach(cb => cb.checked = checked);
+}
+
+// ── Markers ───────────────────────────────────────────────────────────────────
+function makeIcon(type){
+  const bg = type==='start'?'#22c55e':'#ef4444';
+  return L.divIcon({
+    className:'',
+    html:`<div style="width:16px;height:16px;background:${bg};border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.25)"></div>`,
+    iconSize:[16,16], iconAnchor:[8,8]
+  });
+}
+
+function placeMarker(type, lat, lon){
+  const k = type==='start'?'startMarker':'endMarker';
+  if(S[k]) map.removeLayer(S[k]);
+  S[k] = L.marker([lat,lon],{icon:makeIcon(type),draggable:true})
+    .addTo(map)
+    .on('dragend', e=>{
+      const {lat:la,lng:lo} = e.target.getLatLng();
+      if(type==='start'){ S.start={lat:la,lon:lo}; setCardVal('start',la,lo); }
+      else              { S.end  ={lat:la,lon:lo}; setCardVal('end',  la,lo); }
+      if(S.start && S.end){ buildShortest(); if(S.interestingRoutes.length > 0) buildInteresting(); }
+    });
+}
+
+// ── Card values ───────────────────────────────────────────────────────────────
+function setCardVal(type, lat, lon){
+  const el = document.getElementById(type==='start'?'startVal':'endVal');
+  el.textContent = fmtCoord(lat,lon);
+  el.classList.add('filled');
+}
+function clearCardVal(type){
+  const el = document.getElementById(type==='start'?'startVal':'endVal');
+  el.textContent = 'Нажмите на карту';
+  el.classList.remove('filled');
+}
+
+// ── Cursor ────────────────────────────────────────────────────────────────────
+function updateCursor(){ map.getContainer().style.cursor = S.mode?'crosshair':''; }
+
+// ── Point click ───────────────────────────────────────────────────────────────
+function handlePointClick(type){
+  S.mode = type;
+  updateCursor();
+  document.getElementById('cardStart').classList.toggle('active', type==='start');
+  document.getElementById('cardEnd').classList.toggle('active',   type==='end');
+}
+
+// ── Map click ─────────────────────────────────────────────────────────────────
+map.on('click', e=>{
+  const {lat,lng:lon} = e.latlng;
+  if(S.mode==='start'){
+    S.start = {lat,lon};
+    placeMarker('start',lat,lon); setCardVal('start',lat,lon);
+    document.getElementById('cardStart').classList.remove('active');
+    S.mode = 'end';
+    document.getElementById('cardEnd').classList.add('active');
+  } else if(S.mode==='end'){
+    S.end = {lat,lon};
+    placeMarker('end',lat,lon); setCardVal('end',lat,lon);
+    document.getElementById('cardEnd').classList.remove('active');
+    S.mode = null;
+    buildShortest();
+  } else {
+    resetAll();
+  }
+  updateCursor();
+});
+
+// ── Build shortest ────────────────────────────────────────────────────────────
+async function buildShortest(){
+  if(!S.start||!S.end) return;
+  hideErr();
+  document.getElementById('shortestSec').classList.remove('hidden');
+  document.getElementById('sDist').textContent = 'Строю…';
+  document.getElementById('sTime').textContent = '';
+
+  try {
+    const res = await fetch(API+'/api/route/shortest',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({start:S.start, end:S.end})
+    });
+    if(!res.ok) throw new Error(await errText(res));
+    const fc = await res.json();
+    const feat = fc.features?.[0];
+    if(!feat || !feat.geometry.coordinates.length) throw new Error('not_found');
+
+    const coords = flip(feat.geometry.coordinates);
+    const p = feat.properties;
+    const dist    = p.distance;
+    const timeMin = p.time_minutes ?? dist/WALK;
+
+    if(S.shortestRoute?.layer) map.removeLayer(S.shortestRoute.layer);
+    const layer = L.polyline(coords,{color:'#2f80ed',weight:3,dashArray:'8,6',opacity:.85}).addTo(map);
+    S.shortestRoute = {feature:feat, layer, distance:dist, timeMin};
+
+    document.getElementById('sDist').textContent = fmtDist(dist);
+    document.getElementById('sTime').textContent = '~'+Math.round(timeMin)+' мин пешком';
+    updateLimits(dist, timeMin);
+    document.getElementById('btnInt').disabled = false;
+    showLegend();
+    map.fitBounds(layer.getBounds(), {padding:[50,50]});
+    document.getElementById('poiPanel').classList.add('on');
+    void refetchAllCheckedPOIs();
+
+  } catch(e){
+    showErr(e.message==='not_found'
+      ? 'Не удалось построить маршрут между этими точками'
+      : netErr(e.message));
+    document.getElementById('shortestSec').classList.add('hidden');
+  }
+}
+
+// ── Build interesting ─────────────────────────────────────────────────────────
+async function buildInteresting(){
+  if(!S.start||!S.end) return;
+  if(!validateLimits()) return;
+  hideErr();
+
+  const btn = document.getElementById('btnInt');
+  btn.textContent = 'Строю маршруты…'; btn.disabled = true;
+
+  try {
+    const body = {
+      start: S.start, end: S.end,
+      comparison_matrix: buildMatrix(getSliders()),
+    };
+    const dv = document.getElementById('inpDist').value;
+    const tv = document.getElementById('inpTime').value;
+    if(dv) body.max_distance = parseFloat(dv)*1000;
+    if(tv) body.max_time     = parseFloat(tv);
+
+    const res = await fetch(API+'/api/route/interesting',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    if(!res.ok){
+      const txt = await errText(res);
+      throw new Error(txt.toLowerCase().includes('budget')||res.status===400 ? 'budget' : txt);
+    }
+    const fc = await res.json();
+    const features = fc.features || [];
+    if(features.length === 0 || !features[0]?.geometry?.coordinates?.length) throw new Error('not_found');
+
+    // Remove old interesting route layers.
+    S.interestingRoutes.forEach(r => r.layer && map.removeLayer(r.layer));
+    S.interestingRoutes = [];
+
+    let bounds = null;
+    features.forEach((feat, i) => {
+      if(!feat.geometry.coordinates.length) return;
+      const color = INT_COLORS[i] ?? INT_COLORS[0];
+      const layer = L.polyline(flip(feat.geometry.coordinates),{color,weight:5,opacity:.90}).addTo(map);
+      const rp = feat.properties;
+      const rRank = rp.rank ?? (i + 1);
+      const rLabel = rRank === 1 ? `★ Место 1 — рекомендуется` : `Место ${rRank}`;
+      const rDist = fmtDist(rp.distance);
+      const rTime = `~${Math.round(rp.time_minutes ?? rp.distance/WALK)} мин`;
+      const rAhp  = rp.ahp_score != null ? ` · МАИ: ${rp.ahp_score.toFixed(3)}` : '';
+      layer.bindTooltip(`<b>${rLabel}</b><br>${INT_LABELS[i]} · ${rDist} · ${rTime}${rAhp}`,
+        {sticky: true, direction: 'top', offset: [0, -4]});
+      S.interestingRoutes.push({feature: feat, layer, props: feat.properties, visible: true, color});
+      bounds = bounds ? bounds.extend(layer.getBounds()) : layer.getBounds();
+    });
+
+    if(S.shortestRoute?.layer && bounds) bounds = bounds.extend(S.shortestRoute.layer.getBounds());
+    if(bounds) map.fitBounds(bounds,{padding:[50,50]});
+
+    renderInterestingRoutes();
+    document.getElementById('poiPanel').classList.add('on');
+    showLegend();
+    void refetchAllCheckedPOIs();
+
+  } catch(e){
+    showErr(
+      e.message==='budget'    ? 'Невозможно построить маршрут в заданных ограничениях. Попробуйте увеличить лимит.' :
+      e.message==='not_found' ? 'Не удалось построить маршрут между этими точками' :
+      netErr(e.message)
+    );
+  } finally {
+    btn.textContent = 'Построить интересный маршрут'; btn.disabled = false;
+  }
+}
+
+function renderInterestingRoutes(){
+  const sd = S.shortestRoute?.distance ?? 0;
+
+  // CR is identical for all variants (same AHP matrix).
+  const cr = S.interestingRoutes[0]?.props?.consistency_ratio ?? 0;
+  const crEl = document.getElementById('iCR');
+  crEl.className = 'res-cr'+(cr>=.1?' bad':'');
+  crEl.innerHTML = `Индекс согласованности (CR): ${cr.toFixed(3)}`
+    +(cr>=.1?' ⚠ Приоритеты слабо согласованы':'');
+
+  const list = document.getElementById('intRoutesList');
+  list.innerHTML = S.interestingRoutes.map((r, i) => {
+    const p  = r.props;
+    const d  = p.distance;
+    const tm = p.time_minutes ?? d/WALK;
+    const badgeHTML = (sd > 0 && d > sd)
+      ? `<div class="res-badge" style="margin-top:4px">+${((d/sd-1)*100).toFixed(0)}% к длине</div>` : '';
+    const weightsHTML = p.weights?.length
+      ? `<div class="res-div"></div><div class="res-weights">`
+        + CRITERIA.map((c,j)=>
+            `<div class="wt-item">${c.label}: <strong>${(p.weights[j]*100).toFixed(0)}%</strong></div>`
+          ).join('')
+        + `</div>`
+      : '';
+    const rank = p.rank ?? (i + 1);
+    const rankIcon = rank === 1 ? '★ ' : '';
+    const rankText = rank === 1 ? '1 место — рекомендуется' : `${rank} место`;
+    return `<div class="result-card" style="${!r.visible?'opacity:.45':''}">
+      <div class="res-stripe" style="background:${r.color}"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="rank-badge rank-${rank}">${rankIcon}${rankText}</div>
+          <div class="res-name">${INT_LABELS[i]}</div>
+          <div class="res-dist">${fmtDist(d)}</div>
+          <div class="res-time">~${Math.round(tm)} мин пешком</div>
+          ${badgeHTML}
+        </div>
+        <label class="rt-toggle" style="margin-top:2px" title="${r.visible?'Скрыть':'Показать'} маршрут">
+          <input type="checkbox" ${r.visible?'checked':''} onchange="toggleInterestingRoute(${i},this.checked)">
+          <span class="rt-knob"></span>
+        </label>
+      </div>
+      ${weightsHTML}
+    </div>`;
+  }).join('');
+
+  document.getElementById('intSec').classList.remove('hidden');
+}
+
+function toggleInterestingRoute(idx, visible){
+  const r = S.interestingRoutes[idx];
+  if(!r) return;
+  r.visible = visible;
+  if(visible) r.layer.addTo(map);
+  else map.removeLayer(r.layer);
+  renderInterestingRoutes();
+  void refetchAllCheckedPOIs();
+}
+
+// ── POI ───────────────────────────────────────────────────────────────────────
+// Returns combined [lon,lat] coords from all currently visible routes.
+function allVisiblePaths(){
+  const coords = [];
+  if(S.shortestRoute?.feature?.geometry?.coordinates?.length >= 2)
+    coords.push(...S.shortestRoute.feature.geometry.coordinates);
+  S.interestingRoutes.forEach(r => {
+    if(r.visible && r.feature?.geometry?.coordinates?.length >= 2)
+      coords.push(...r.feature.geometry.coordinates);
+  });
+  return coords;
+}
+
+function anyRouteBuilt(){
+  return !!(S.shortestRoute || S.interestingRoutes.length > 0);
+}
+
+function checkedPOIKeys(){
+  return POI_DEFS.filter(d => {
+    const el = document.getElementById('pcb' + d.key);
+    return el && el.checked;
+  }).map(d => d.key);
+}
+
+async function loadPOILayerForKey(key){
+  const def = POI_DEFS.find(t => t.key === key);
+  if(!def) return;
+  const coords = allVisiblePaths();
+  if(coords.length < 2) return;
+
+  if(S.poiLayers[key]){
+    map.removeLayer(S.poiLayers[key]);
+    delete S.poiLayers[key];
+  }
+
+  const res = await fetch(API+'/api/poi-along-route',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      path: coords,
+      categories: [def.cat],
+      radius: 50
+    })
+  });
+  if(!res.ok) throw new Error('poi fetch failed');
+  const data = await res.json();
+  const pois = def.types
+    ? (data.pois||[]).filter(p => def.types.includes(p.type))
+    : (data.pois||[]);
+  const group = L.layerGroup();
+  pois.forEach(p=>{
+    L.circleMarker([p.lat,p.lon],{radius:7,fillColor:def.color,color:'#fff',weight:2,opacity:1,fillOpacity:.9})
+      .bindTooltip(p.name || def.label, {direction:'top', offset:[0,-8]})
+      .bindPopup(`<b>${p.name||'Без названия'}</b><br><small>${p.type||def.label}</small>`)
+      .addTo(group);
+  });
+  group.addTo(map);
+  S.poiLayers[key] = group;
+}
+
+async function refetchAllCheckedPOIs(){
+  for(const key of checkedPOIKeys()){
+    try{
+      await loadPOILayerForKey(key);
+    }catch(_e){
+      /* silent on background refetch */
+    }
+  }
+}
+
+async function onPOI(cb){
+  const key = cb.dataset.key;
+  syncCB(key, cb.checked);
+  const def = POI_DEFS.find(t=>t.key===key);
+
+  if(!cb.checked){
+    if(S.poiLayers[key]){ map.removeLayer(S.poiLayers[key]); delete S.poiLayers[key]; }
+    return;
+  }
+  if(!anyRouteBuilt()){
+    syncCB(key, false);
+    showErr('Сначала постройте маршрут (кратчайший или интересный), чтобы показать объекты вдоль него.');
+    return;
+  }
+  try{
+    await loadPOILayerForKey(key);
+  }catch{
+    syncCB(key, false);
+    showErr('Сервер данных карт временно недоступен, попробуйте позже');
+  }
+}
+
+// ── Limits ────────────────────────────────────────────────────────────────────
+function updateLimits(dist, timeMin){
+  const dk = (dist/1000).toFixed(1), tm = Math.ceil(timeMin);
+  const id = document.getElementById('inpDist'), it = document.getElementById('inpTime');
+  id.placeholder = dk; id.min = dk;
+  it.placeholder = tm; it.min = tm;
+}
+
+function validateLimits(){
+  if(!S.shortestRoute) return true;
+  const {distance:dist, timeMin} = S.shortestRoute;
+  let ok = true;
+  const id=document.getElementById('inpDist'), ed=document.getElementById('errDist');
+  const it=document.getElementById('inpTime'), et=document.getElementById('errTime');
+  const dv=parseFloat(id.value), tv=parseFloat(it.value);
+  if(id.value && dv<dist/1000){
+    id.classList.add('inv'); ed.textContent=`Не может быть меньше ${(dist/1000).toFixed(1)} км (кратчайший маршрут)`; ed.classList.add('on'); ok=false;
+  } else { id.classList.remove('inv'); ed.classList.remove('on'); }
+  if(it.value && tv<Math.ceil(timeMin)){
+    it.classList.add('inv'); et.textContent=`Не может быть меньше ${Math.ceil(timeMin)} мин (кратчайший маршрут)`; et.classList.add('on'); ok=false;
+  } else { it.classList.remove('inv'); et.classList.remove('on'); }
+  return ok;
+}
+
+// ── Reset ─────────────────────────────────────────────────────────────────────
+function resetAll(){
+  ['startMarker','endMarker'].forEach(k=>{ if(S[k]){ map.removeLayer(S[k]); S[k]=null; } });
+  if(S.shortestRoute?.layer) map.removeLayer(S.shortestRoute.layer);
+  S.interestingRoutes.forEach(r => r.layer && map.removeLayer(r.layer));
+  Object.values(S.poiLayers).forEach(l=>map.removeLayer(l));
+  Object.assign(S,{start:null,end:null,shortestRoute:null,interestingRoutes:[],poiLayers:{},mode:'start'});
+
+  ['start','end'].forEach(t=>clearCardVal(t));
+  document.getElementById('cardStart').classList.remove('active');
+  document.getElementById('cardEnd').classList.remove('active');
+  document.getElementById('shortestSec').classList.add('hidden');
+  document.getElementById('intSec').classList.add('hidden');
+  document.getElementById('poiPanel').classList.remove('on');
+  document.getElementById('btnInt').disabled = true;
+  document.getElementById('inpDist').value = '';
+  document.getElementById('inpTime').value = '';
+  document.querySelectorAll('.poi-cb').forEach(cb=>cb.checked=false);
+  hideErr(); hideLegend(); updateCursor();
+}
+
+// ── Error ─────────────────────────────────────────────────────────────────────
+function showErr(msg){ const e=document.getElementById('errBlock'); e.textContent=msg; e.classList.add('on'); }
+function hideErr(){ document.getElementById('errBlock').classList.remove('on'); }
+async function errText(res){ try{ const j=await res.json(); return j.error||'Ошибка сервера'; }catch{ return 'Ошибка сервера'; } }
+function netErr(m){ return (m&&(m.includes('Failed')||m.includes('fetch'))) ? 'Сервер не отвечает. Убедитесь, что backend запущен на localhost:8080' : m; }
+
+// ── Advanced toggle ───────────────────────────────────────────────────────────
+function toggleAdv(){
+  const b=document.getElementById('advBody'), a=document.getElementById('advArrow');
+  const open=b.classList.toggle('open');
+  a.classList.toggle('open',open);
+}
+
+// ── Mobile tabs ───────────────────────────────────────────────────────────────
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',(i===0)===(tab==='route')));
+  document.getElementById('tabRoute').classList.toggle('hidden', tab!=='route');
+  document.getElementById('tabFilters').classList.toggle('hidden', tab!=='filters');
+}
+
+// ── Mobile drawer ─────────────────────────────────────────────────────────────
+(()=>{
+  const sb=document.getElementById('sidebar'), h=document.getElementById('drawerHandle');
+  if(!h) return;
+  let y0=0, h0=100;
+  const COL=100, EXP=window.innerHeight*.7;
+  h.addEventListener('touchstart',e=>{ y0=e.touches[0].clientY; },{ passive:true });
+  h.addEventListener('touchmove',e=>{
+    const dy=y0-e.touches[0].clientY;
+    sb.style.maxHeight=Math.max(60,Math.min(EXP,h0+dy))+'px';
+  },{ passive:true });
+  h.addEventListener('touchend',e=>{
+    const dy=y0-e.changedTouches[0].clientY;
+    h0 = dy>40?EXP:dy<-40?COL:h0;
+    sb.style.maxHeight=h0+'px';
+  });
+})();
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+initSliders();
+initPOI();
+handlePointClick('start');
+
+fetch(API+'/api/health').catch(()=>showErr('Сервер не отвечает. Убедитесь, что backend запущен на localhost:8080'));
+</script>
+</body>
+</html>
